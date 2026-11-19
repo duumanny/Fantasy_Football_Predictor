@@ -3,15 +3,32 @@ Configuration for everything that may be changed about the data and how it is
 evalutated. (scoring rules, seasons, league settings...)
 
 """
+from pathlib import Path
+
+# Paths
+ROOT = Path(__file__).resolve().parent
+DATA_DIR = ROOT / "data"
+RAW_DIR = DATA_DIR / "raw"
+PROCESSED_DIR = DATA_DIR / "processed"
+MODELS_DIR = ROOT / "models"
+REPORTS_DIR = ROOT / "reports"
+FIGURES_DIR = REPORTS_DIR / "figures"
+MANIFEST_PATH = RAW_DIR / "manifest.json"
+
+for d in [RAW_DIR, PROCESSED_DIR, MODELS_DIR, REPORTS_DIR, FIGURES_DIR]:
+    d.mkdir(parents=True, exist_ok=True)
 
 # Data
 first_season = 2018
-
+# set hours before data is considered stale, redownloaded after expiriation
+current_season_max_age_hours = 8
+# reference tables are refreshed every 7 days 
+reference_max_age_days = 7
 
 positions = ['QB', 'RB', 'WR', 'TE']
 
 # Teams with past name changes
-team_aliases = {"OAK": "LV", "SD: LAC", "STL": "LA"}
+team_aliases = {"OAK": "LV", "SD": "LAC", "STL": "LA"}
 # Raiders, Chargers, Rams
 
 
@@ -52,6 +69,8 @@ opponent_window = 6 # n games of history used for matchups between players and o
 league_teams = 12
 starter_slots = {"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 1}   # FLEX = RB/WR/TE
 default_horizon = 3
+last_regular_week = 18
+random_state = 18
 
 
 
