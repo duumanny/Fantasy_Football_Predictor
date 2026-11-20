@@ -1,6 +1,8 @@
-# Download tables from nflverse, cache in data/raw
+"""
+Download tables from nflverse, cache in data/raw
 
 # Parquet files are used for caching in place of CSV's, they are faster for read/write and preserve data types.
+"""
 
 import argparse # for running the file with options
 import datetime as dt # for date handling, can determine a refresh of a file
@@ -239,3 +241,23 @@ def load_reference(table: str = "players") -> pd.DataFrame:
 
 
 # Main function
+# Reads the options, download data, print summary 
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    # download everything or only the seasons specified, force re-download even if the cache is fresh
+    ap.add_argument("--force", action="store_true", help="re-download everything")
+    ap.add_argument("--seasons", type=int, nargs="*", help="limit to these seasons")
+    args = ap.parse_args(argv)
+    results = update_all(args.seasons, args.force)
+    # download every table for every season
+    for r in results:
+        print(f"{r.table:13s} {str(r.season or '-'):>5s}  {r.status:17s} rows={r.rows:>7,}  "
+              f"max_week={r.max_week}  {r.message if r.status in ('stale_cache_used','missing') else ''}")
+    bad = [r for r in results if r.status in ("missing", "stale_cache_used")]
+    if bad:
+        print(f"\nWARNING: {len(bad)} file(s) missing or stale - see {config.MANIFEST_PATH}")
+    return 0
+
+# count any files that were missing
+if __name__ == "__main__":
+    raise SystemExit(main())
