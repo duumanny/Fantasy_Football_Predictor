@@ -1,5 +1,6 @@
 """
 Download tables from nflverse, cache in data/raw
+Tables: player_stats, snap_counts, injuries, schedules, players, rosters_weekly
 
 # Parquet files are used for caching in place of CSV's, they are faster for read/write and preserve data types.
 """
