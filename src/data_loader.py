@@ -195,17 +195,27 @@ def fetch(table: str, season: int | None, cur_season: int, force: bool = False,
     return result
 
 # Runs the whole download, update all information
-def update_all(seasons: list[int] | None = None, force: bool = False) -> list[FetchResult]:
+def update_all(seasons: list[int] | None = None, force: bool = False,
+               *, tables: list[str] | None = None) -> list[FetchResult]:
     """Bring the local raw-data cache up to date. Safe to run repeatedly."""
     cur = current_season()
     seasons = seasons or list(range(config.first_season, cur + 1))
     manifest = read_manifest()
+    if tables is None:
+        requested_tables = list(reference_tables) + list(season_tables)
+    else:
+        requested_tables = list(dict.fromkeys(tables))
+        unknown = set(requested_tables) - (set(reference_tables) | set(season_tables))
+        if unknown:
+            raise ValueError(f"Unknown data tables: {sorted(unknown)}")
     results: list[FetchResult] = []
     for table in reference_tables:
-        results.append(fetch(table, None, cur, force, manifest))
+        if table in requested_tables:
+            results.append(fetch(table, None, cur, force, manifest))
     for season in seasons:
         for table in season_tables:
-            results.append(fetch(table, season, cur, force, manifest))
+            if table in requested_tables:
+                results.append(fetch(table, season, cur, force, manifest))
     manifest["last_refresh"] = {
         "utc": current_utc_time().isoformat(),
         "current_season": cur,
@@ -248,8 +258,12 @@ def main(argv: list[str] | None = None) -> int:
     # download everything or only the seasons specified, force re-download even if the cache is fresh
     ap.add_argument("--force", action="store_true", help="re-download everything")
     ap.add_argument("--seasons", type=int, nargs="*", help="limit to these seasons")
+    ap.add_argument("--tables", nargs="+", choices=sorted(set(season_tables) | set(reference_tables)),
+                    help="download only selected tables, e.g. --tables injuries")
+    ap.add_argument("--require-complete", action="store_true",
+                    help="return a nonzero exit code if any requested download is missing or stale")
     args = ap.parse_args(argv)
-    results = update_all(args.seasons, args.force)
+    results = update_all(args.seasons, args.force, tables=args.tables)
     # download every table for every season
     for r in results:
         print(f"{r.table:13s} {str(r.season or '-'):>5s}  {r.status:17s} rows={r.rows:>7,}  "
@@ -257,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
     bad = [r for r in results if r.status in ("missing", "stale_cache_used")]
     if bad:
         print(f"\nWARNING: {len(bad)} file(s) missing or stale - see {config.MANIFEST_PATH}")
-    return 0
+    return 1 if (bad and args.require_complete) else 0
 
 # count any files that were missing
 if __name__ == "__main__":
