@@ -1,12 +1,7 @@
 """Chronological training, comparison, feature-group ablation, and evaluation.
 
-<<<<<<< HEAD
-The evaluation protocol follows the team's proposal:
-  * 2018 observations contribute historical rolling features but are not fit rows;
-=======
 The evaluation protocol:
   * 2018 observations contribute historical rolling features;
->>>>>>> origin/brett
   * 2019--2023: training only;
   * 2024: validation, model selection, and exploratory feature-group ablation;
   * 2025: single held-out evaluation after fitting the chosen regression on
