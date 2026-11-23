@@ -104,7 +104,10 @@ Use `--expect-market` only when you intentionally constructed retrospective kick
 ## Feature Groups:
 
 **recent_form**
-  - form_ppg_last_week
+  - form_ppg_last_3
+  - form_ppg_last_4
+  - form_ppg_last_5
+  - form_ppg_last_8
   - form_total_yards_last_5
   - form_tds_last_5
   - form_fp_std_last_5
