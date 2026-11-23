@@ -67,14 +67,6 @@ def _seasons_and_weeks(df: pd.DataFrame, table: str) -> pd.DataFrame:
 
 
 def _regular_only(df: pd.DataFrame) -> pd.DataFrame:
-<<<<<<< HEAD
-    # nflverse uses season_type for player stats/injuries/schedules and
-    # game_type for snap counts / weekly rosters.
-    field = next((x for x in ("season_type", "game_type") if x in df), None)
-    if field is None:
-        return df
-    return df[_str(df[field]).str.upper().isin(("REG", "REGULAR", "R"))].copy()
-=======
     """Keep regular-season games across mixed historical nflverse schemas.
 
     Some older injury releases have no ``season_type`` field, while newer
@@ -106,7 +98,6 @@ def _regular_only(df: pd.DataFrame) -> pd.DataFrame:
     inferred_regular = types.isna() & week.between(1, max_week)
     explicit_regular = types.str.upper().isin(("REG", "REGULAR", "R")).fillna(False)
     return df.loc[explicit_regular | inferred_regular].copy()
->>>>>>> origin/brett
 
 
 def _no_conflicting_duplicates(df: pd.DataFrame, key: list[str], table: str) -> pd.DataFrame:
@@ -178,11 +169,7 @@ def clean_player_stats(raw: pd.DataFrame, scoring: str | dict = config.default_s
 def clean_schedules(raw: pd.DataFrame | None, *, include_market_lines: bool = False) -> pd.DataFrame:
     """Two schedule rows per game, one for each offense (team/opponent)."""
     columns = ["season", "week", "team", "opponent_team", "game_date", "is_home",
-<<<<<<< HEAD
-               "rest_days", "game_total_line", "game_spread_abs", "team_implied_total"]
-=======
                "rest_days", "game_total_line", "game_spread_abs", "team_spread_line", "team_implied_total"]
->>>>>>> origin/brett
     if raw is None or raw.empty:
         return pd.DataFrame(columns=columns)
     _require(raw, ("season", "week", "home_team", "away_team"), "schedules")
@@ -201,47 +188,32 @@ def clean_schedules(raw: pd.DataFrame | None, *, include_market_lines: bool = Fa
         side["team"] = games["home_team"] if home else games["away_team"]
         side["opponent_team"] = games["away_team"] if home else games["home_team"]
         side["is_home"] = int(home)
-<<<<<<< HEAD
-=======
         # Source rest fields are explicit team-specific rest-day values. Use
         # these where supplied; otherwise infer from prior scheduled game.
         rest_name = "home_rest" if home else "away_rest"
         side["source_rest_days"] = pd.to_numeric(_col(games, rest_name), errors="coerce")
->>>>>>> origin/brett
         sides.append(side)
     result = pd.concat(sides, ignore_index=True)
     result = _no_conflicting_duplicates(result, ["season", "week", "team"], "schedules")
     result = result.sort_values(["team", "season", "game_date", "week"])
     # Calendar days since that team's previous game in the SAME season;
     # a week-one rest period is unknown rather than the whole offseason.
-<<<<<<< HEAD
-    result["rest_days"] = result.groupby(["team", "season"])["game_date"].diff().dt.days
-=======
     inferred_rest = result.groupby(["team", "season"])["game_date"].diff().dt.days
     result["rest_days"] = result["source_rest_days"].combine_first(inferred_rest)
->>>>>>> origin/brett
     # Closing betting odds were available at kickoff but NOT necessarily when
     # forecasting a week earlier. Opt-in only with an appropriate forecast cutoff.
     result["game_total_line"] = result["total_line"] if include_market_lines else np.nan
     result["game_spread_abs"] = result["spread_abs"] if include_market_lines else np.nan
-<<<<<<< HEAD
-=======
     # This preserves WHICH team is favored, unlike absolute spread.
     result["team_spread_line"] = (
         result["spread_home_favored"] * np.where(result["is_home"].eq(1), 1, -1)
         if include_market_lines else np.nan
     )
->>>>>>> origin/brett
     # nflverse spread_line is positive when the HOME team is favored. The
     # sign is from the nflfastR schedules documentation, not the usual
     # negative-favorite sportsbook display convention.
     result["team_implied_total"] = (
-<<<<<<< HEAD
-        (result["total_line"] + np.where(result["is_home"] == 1, 1, -1) *
-         result["spread_home_favored"]) / 2
-=======
         (result["total_line"] + result["team_spread_line"]) / 2
->>>>>>> origin/brett
         if include_market_lines else np.nan
     )
     return result[columns].reset_index(drop=True)
@@ -297,15 +269,6 @@ def clean_snap_counts(raw: pd.DataFrame | None, players: pd.DataFrame | None) ->
     return _no_conflicting_duplicates(snaps, ["player_id", "season", "week"], "snap_counts")
 
 
-<<<<<<< HEAD
-def clean_injuries(raw: pd.DataFrame | None, schedule_by_team: pd.DataFrame) -> pd.DataFrame:
-    """Latest known injury report per player-week strictly before game day.
-
-    Excludes same-day reports rather than guessing UTC/local kickoff conversion.
-    If a report lacks a trustworthy ``date_modified`` it is excluded.
-    No report != confirmed healthy; model gets an explicit report-present flag.
-    """
-=======
 def clean_injuries(raw: pd.DataFrame | None, schedule_by_team: pd.DataFrame,
                    *, mode: str = "asof") -> pd.DataFrame:
     """Summarize official injury reports per player-week.
@@ -318,7 +281,6 @@ def clean_injuries(raw: pd.DataFrame | None, schedule_by_team: pd.DataFrame,
     """
     if mode not in ("asof", "official_week"):
         raise ValueError("injury mode must be 'asof' or 'official_week'")
->>>>>>> origin/brett
     columns = ["player_id", "season", "week", "injury_reported", "injury_out",
                "injury_questionable", "injury_limited", "injury_status"]
     if raw is None or raw.empty:
@@ -335,17 +297,11 @@ def clean_injuries(raw: pd.DataFrame | None, schedule_by_team: pd.DataFrame,
     df["modified_at"] = pd.to_datetime(_col(df, "date_modified"), errors="coerce", utc=True).dt.tz_localize(None)
     date_lookup = schedule_by_team[["season", "week", "team", "game_date"]]
     df = df.merge(date_lookup, on=["season", "week", "team"], how="left", validate="many_to_one")
-<<<<<<< HEAD
-    df = df[(df["player_id"].notna()) & (df["modified_at"].notna()) &
-            (df["game_date"].notna()) &
-            (df["modified_at"].dt.normalize() < df["game_date"])].copy()
-=======
     eligible = df["player_id"].notna() & df["game_date"].notna()
     if mode == "asof":
         eligible &= (df["modified_at"].notna() &
                      (df["modified_at"].dt.normalize() < df["game_date"]))
     df = df.loc[eligible].copy()
->>>>>>> origin/brett
     if df.empty:
         return pd.DataFrame(columns=columns)
     # Multiple daily updates may have null columns. Use each field's last
@@ -370,33 +326,6 @@ def clean_injuries(raw: pd.DataFrame | None, schedule_by_team: pd.DataFrame,
     return injury[columns]
 
 
-<<<<<<< HEAD
-def add_prior_injury_counts(df: pd.DataFrame, injuries: pd.DataFrame, window: int = 5) -> pd.DataFrame:
-    """Count reported OUT designations in the preceding N NFL *calendar weeks*.
-
-    Counts come from injury reports even when a player has NO box-score row
-    that week. This is distinct from (and not an estimate of) games missed.
-    """
-    out = df.copy()
-    out[f"prior_out_reports_{window}w"] = 0.0
-    if injuries.empty:
-        out[f"prior_out_reports_{window}w"] = np.nan
-        return out
-    events = injuries[["player_id", "season", "week", "injury_out"]].copy()
-    events["order"] = events["season"].astype(int) * 19 + events["week"].astype(int)
-    out["_inj_order"] = out["season"].astype(int) * 19 + out["week"].astype(int)
-    for player, loc in out.groupby("player_id").groups.items():
-        sample = events[events["player_id"] == player].sort_values("order")
-        if sample.empty:
-            continue
-        ords = sample["order"].to_numpy(dtype=int)
-        counts = np.r_[0, sample["injury_out"].to_numpy(dtype=int).cumsum()]
-        requested = out.loc[loc, "_inj_order"].to_numpy(dtype=int)
-        left = np.searchsorted(ords, requested - window, side="left")
-        right = np.searchsorted(ords, requested, side="left")
-        out.loc[loc, f"prior_out_reports_{window}w"] = counts[right] - counts[left]
-    return out.drop(columns="_inj_order")
-=======
 def summarize_weekly_injury_history(raw: pd.DataFrame | None) -> pd.DataFrame:
     """Historical injury *listings*, regardless of the unreliable modification date.
 
@@ -500,7 +429,6 @@ def add_lagged_injury_features(df: pd.DataFrame, raw: pd.DataFrame | None,
         out[coverage_name] = observed.to_numpy(dtype=float)
         out[count_name] = np.where(observed.to_numpy() > 0, counts.to_numpy(), np.nan)
     return out
->>>>>>> origin/brett
 
 
 def prepare_player_weeks(
@@ -512,10 +440,7 @@ def prepare_player_weeks(
     players: pd.DataFrame | None = None,
     scoring: str | dict = config.default_scoring,
     include_market_lines: bool = False,
-<<<<<<< HEAD
-=======
     injury_mode: str = "asof",
->>>>>>> origin/brett
 ) -> pd.DataFrame:
     """Combine tables without using current game outcomes as model features."""
     df = clean_player_stats(player_stats, scoring=scoring)
@@ -539,10 +464,7 @@ def prepare_player_weeks(
         df["rest_days"] = np.nan
         df["game_total_line"] = np.nan
         df["game_spread_abs"] = np.nan
-<<<<<<< HEAD
-=======
         df["team_spread_line"] = np.nan
->>>>>>> origin/brett
         df["team_implied_total"] = np.nan
 
     snapped = clean_snap_counts(snap_counts, players)
@@ -557,21 +479,6 @@ def prepare_player_weeks(
     df["stat_team_targets"] = df.groupby(["season", "week", "team"])["stat_targets"].transform("sum")
     df["stat_target_share"] = (df["stat_targets"] / df["stat_team_targets"].replace(0, np.nan))
 
-<<<<<<< HEAD
-    reports = clean_injuries(injuries, by_team)
-    if not reports.empty:
-        df = df.merge(reports, on=["player_id", "season", "week"], how="left", validate="one_to_one")
-        # No report within a covered season means 'not reported'. In
-        # uncovered seasons it means 'unknown', not 'healthy'.
-        has_source = df["season"].isin(reports["season"].unique())
-        df["injury_reported"] = df["injury_reported"].fillna(0).astype(float)
-        df.loc[~has_source, "injury_reported"] = np.nan
-    else:
-        for column in ("injury_out", "injury_questionable", "injury_limited", "injury_status"):
-            df[column] = pd.NA
-        df["injury_reported"] = np.nan
-    df = add_prior_injury_counts(df, reports)
-=======
     reports = clean_injuries(injuries, by_team, mode=injury_mode)
     # Only a week with at least one accepted pregame report is known covered.
     # Across other weeks, no pregame snapshot was proven available.
@@ -592,7 +499,6 @@ def prepare_player_weeks(
     # Crucially, past-week records are useful even if they cannot be verified
     # as a same-week pregame snapshot by date_modified. Do not discard them.
     df = add_lagged_injury_features(df, injuries)
->>>>>>> origin/brett
     df["is_future"] = False
     return df.sort_values(["season", "week", "player_id"]).reset_index(drop=True)
 
@@ -600,10 +506,7 @@ def prepare_player_weeks(
 def load_cached_player_weeks(
     seasons: list[int], *, scoring: str = config.default_scoring,
     include_market_lines: bool = False,
-<<<<<<< HEAD
-=======
     injury_mode: str = "asof",
->>>>>>> origin/brett
 ) -> pd.DataFrame:
     """Read locally cached files through the team's existing data_loader API."""
     def optional(table: str):
@@ -626,10 +529,7 @@ def load_cached_player_weeks(
         players=players,
         scoring=scoring,
         include_market_lines=include_market_lines,
-<<<<<<< HEAD
-=======
         injury_mode=injury_mode,
->>>>>>> origin/brett
     )
 
 
@@ -639,11 +539,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--scoring", choices=config.scoring_systems, default=config.default_scoring)
     parser.add_argument("--include-market-lines", action="store_true",
                         help="Opt in to historical closing odds; requires a kickoff-time forecast design")
-<<<<<<< HEAD
-    args = parser.parse_args(argv)
-    df = load_cached_player_weeks(args.seasons, scoring=args.scoring,
-                                  include_market_lines=args.include_market_lines)
-=======
     parser.add_argument("--injury-mode", choices=["asof", "official_week"], default="asof",
                         help="asof: verified pregame records (default); official_week: "
                              "retrospective official-week snapshot approximation, possible hindsight")
@@ -651,16 +546,12 @@ def main(argv: list[str] | None = None) -> int:
     df = load_cached_player_weeks(args.seasons, scoring=args.scoring,
                                   include_market_lines=args.include_market_lines,
                                   injury_mode=args.injury_mode)
->>>>>>> origin/brett
     target = config.PROCESSED_DIR / f"player_weeks_{args.scoring}.parquet"
     df.to_parquet(target, index=False)
     print(f"Saved {len(df):,} labeled player-games to {target}")
     print("Years:", df.groupby("season").size().to_dict())
     print("Positions:", df.groupby("position").size().to_dict())
     print("Snap coverage:", f"{df['stat_snap_share'].notna().mean():.1%}")
-<<<<<<< HEAD
-    print("Dated pregame injury reports:", int(df["injury_reported"].sum()))
-=======
     print("Pregame injury listing coverage:", f"{df['injury_reported'].notna().mean():.1%}")
     print("Previous-week injury source coverage:", f"{df['injury_prev_week_reported'].notna().mean():.1%}")
     print("Betting total coverage:", f"{df['game_total_line'].notna().mean():.1%}")
@@ -675,13 +566,8 @@ def main(argv: list[str] | None = None) -> int:
               "using --include-market-lines; not for a week-ahead trade forecast.")
     elif df["game_total_line"].notna().sum() == 0:
         print("WARNING: betting lines enabled, but the schedule source has no total_line values.")
->>>>>>> origin/brett
     return 0
 
 
 if __name__ == "__main__":
-<<<<<<< HEAD
     raise SystemExit(main())
-=======
-    raise SystemExit(main())
->>>>>>> origin/brett

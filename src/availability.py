@@ -31,23 +31,15 @@ import config
 from src.data_loader import load_raw
 from src.preprocessing import (
     _col, _regular_only, _seasons_and_weeks, _str, _teams,
-<<<<<<< HEAD
-    clean_injuries, clean_schedules,
-=======
     add_lagged_injury_features, clean_injuries, clean_schedules,
->>>>>>> origin/brett
 )
 
 NUMERIC = (
     "prior_recorded_games", "prev_4_recorded_rate", "previous_week_recorded",
     "weeks_since_recorded", "prior_3_scheduled_ppg", "week", "is_home",
     "rest_days", "injury_reported", "injury_out", "injury_questionable",
-<<<<<<< HEAD
-    "injury_limited",
-=======
     "injury_limited", "injury_prev_week_reported", "injury_prev_week_out",
     "injury_prev_week_questionable", "injury_prev_week_limited",
->>>>>>> origin/brett
 )
 KEY = ["player_id", "season", "week"]
 
@@ -158,12 +150,9 @@ def build_appearance_table(
     else:
         for field in fields:
             candidates[field] = np.nan
-<<<<<<< HEAD
-=======
     # For every candidate (including those without a box-score appearance),
     # previous-week injury records provide a useful, genuinely lagged signal.
     candidates = add_lagged_injury_features(candidates, injuries)
->>>>>>> origin/brett
     # No report != definitively healthy: missing indicators are preserved.
     keep = [*KEY, "position", "team", "opponent_team", "game_date", "actual_points",
             "observed_stat_record", *(f for f in NUMERIC if f not in KEY)]

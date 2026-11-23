@@ -29,12 +29,8 @@ import pandas as pd
 
 import config
 from src.data_loader import load_raw
-<<<<<<< HEAD
-from src.preprocessing import _teams, _str, clean_schedules, load_cached_player_weeks
-=======
 from src.preprocessing import (_teams, _str, add_lagged_injury_features,
                                clean_schedules, load_cached_player_weeks)
->>>>>>> origin/brett
 
 WINDOWS = sorted(set(config.rolling_windows) | {3, 5})
 
@@ -54,13 +50,9 @@ FEATURE_GROUPS: dict[str, list[str]] = {
     ],
     "injury": [
         "injury_reported", "injury_out", "injury_questionable", "injury_limited",
-<<<<<<< HEAD
-        "prior_out_reports_5w",
-=======
         "injury_prev_week_reported", "injury_prev_week_out",
         "injury_prev_week_questionable", "injury_prev_week_limited",
         "prior_out_reports_5w", "injury_history_weeks_observed_5w",
->>>>>>> origin/brett
     ],
     "matchup": [
         "match_allowed_ppg_pos_last_6", "match_allowed_yards_pos_last_6",
@@ -68,11 +60,7 @@ FEATURE_GROUPS: dict[str, list[str]] = {
     ],
     "game_context": [
         "is_home", "rest_days", "game_total_line", "game_spread_abs",
-<<<<<<< HEAD
-        "team_implied_total",
-=======
         "team_spread_line", "team_implied_total",
->>>>>>> origin/brett
     ],
 }
 
@@ -257,10 +245,7 @@ def make_future_rows(
     week: int,
     rosters_weekly: pd.DataFrame | None = None,
     include_market_lines: bool = False,
-<<<<<<< HEAD
-=======
     injuries: pd.DataFrame | None = None,
->>>>>>> origin/brett
 ) -> pd.DataFrame:
     """Append UNLABELED rows for a scheduled future NFL week.
 
@@ -338,14 +323,10 @@ def make_future_rows(
                 future[col] = pd.Series(np.nan, index=future.index, dtype=typ)
             elif isinstance(typ, pd.StringDtype):
                 future[col] = pd.Series(pd.NA, index=future.index, dtype=typ)
-<<<<<<< HEAD
-    return pd.concat([history, future], ignore_index=True)
-=======
     combined = pd.concat([history, future], ignore_index=True)
     if injuries is not None and not injuries.empty:
         combined = add_lagged_injury_features(combined, injuries)
     return combined
->>>>>>> origin/brett
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -376,10 +357,6 @@ def main(argv: list[str] | None = None) -> int:
             rosters = load_raw("rosters_weekly", args.seasons + [args.future_season])
         except FileNotFoundError:
             rosters = None
-<<<<<<< HEAD
-        panel = make_future_rows(panel, schedule, season=args.future_season,
-                                 week=args.future_week, rosters_weekly=rosters)
-=======
         try:
             injuries = load_raw("injuries", args.seasons + [args.future_season])
         except FileNotFoundError:
@@ -387,7 +364,6 @@ def main(argv: list[str] | None = None) -> int:
         panel = make_future_rows(panel, schedule, season=args.future_season,
                                  week=args.future_week, rosters_weekly=rosters,
                                  injuries=injuries)
->>>>>>> origin/brett
     result = build_features(panel, schedules=schedule)
     suffix = f"_future_{args.future_season}_{args.future_week}" if args.future_week else ""
     out = config.PROCESSED_DIR / f"model_features_{args.scoring}{suffix}.parquet"
@@ -401,8 +377,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-<<<<<<< HEAD
     raise SystemExit(main())
-=======
-    raise SystemExit(main())
->>>>>>> origin/brett
